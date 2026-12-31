@@ -15,11 +15,6 @@
       "launchAutoHide": false,
       "backgroundColor": "#07040f",
       "showSpinner": false
-    },
-    "FireAds": {
-      "appId": "",
-      "interstitial": "",
-      "rewarded": ""
     }
   }
 }

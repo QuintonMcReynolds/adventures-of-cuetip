@@ -4,4 +4,6 @@
     <string name="title_activity_main">Adventures of Cuetip</string>
     <string name="package_name">com.cuetipllc.adventures</string>
     <string name="custom_url_scheme">com.cuetipllc.adventures</string>
+    <!-- AdMob Android app ID -->
+    <string name="admob_app_id">ca-app-pub-7988868958414233~6102445583</string>
 </resources>

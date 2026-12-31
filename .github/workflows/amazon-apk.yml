@@ -1,0 +1,51 @@
+# Builds the Amazon Appstore APK (AdMob ads) and checks that it starts on a tablet without Google Play.
+name: Amazon APK
+on:
+  push:
+    branches: [amazon-admob]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm install --no-audit --no-fund
+      - run: npx cap sync android
+      - name: Build
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew --no-daemon assembleRelease
+      - name: Sign
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          # Amazon signs the app again with its own key, so this upload key is made fresh for each build.
+          keytool -genkeypair -keystore /tmp/k.jks -storepass uploadkey -keypass uploadkey -alias a -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=CuetipLLC"
+          mkdir -p out
+          "$BT/zipalign" -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk /tmp/a.apk
+          "$BT/apksigner" sign --ks /tmp/k.jks --ks-pass pass:uploadkey --out "out/${{ github.event.repository.name }}-1.1-amazon.apk" /tmp/a.apk
+          "$BT/apksigner" verify out/*.apk
+          "$BT/aapt" dump badging out/*.apk | grep -E "^package|sdkVersion|uses-permission|application-label:" | tee out/info.txt
+          ls -l out | tee -a out/info.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: out }
+      - name: Let the emulator use hardware speed
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Start the game on a tablet without Google Play
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          disable-animations: true
+          script: bash tools/amazon_check.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: check, path: check }

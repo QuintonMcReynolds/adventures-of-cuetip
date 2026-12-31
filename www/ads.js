@@ -1,14 +1,14 @@
-// Amazon (Fire tablet) build only: Liftoff Monetize ads through the FireAds plugin.
+// Amazon (Fire tablet) build only: Google AdMob ads.
 // A full-screen ad at every 2nd chapter card, and a video after a lost fight that
 // gives Cuetip two extra medicine shots on the retry. The iPhone/Mac builds have no ads.
 "use strict";
 
 const Ads = (() => {
-  const A = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins.FireAds : null;
+  const A = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins.AdMob : null;
   const EVERY = 2;
   let inter = false, reward = false, chapters = 0;
-  const loadInter = () => A && A.prepareInterstitial({}).then(() => (inter = true), () => (inter = false));
-  const loadReward = () => A && A.prepareRewardVideoAd({}).then(() => (reward = true), () => (reward = false));
+  const loadInter = () => A && A.prepareInterstitial({ adId: "ca-app-pub-7988868958414233/2163200577" }).then(() => (inter = true), () => (inter = false));
+  const loadReward = () => A && A.prepareRewardVideoAd({ adId: "ca-app-pub-7988868958414233/7517946527" }).then(() => (reward = true), () => (reward = false));
   // Silence the game's music while an ad plays.
   async function quiet(fn) {
     const c = Sound.ctx;
@@ -17,7 +17,11 @@ const Ads = (() => {
   }
   (async () => {
     if (!A) return;
-    try { await A.initialize(); } catch { return; }
+    try {
+      await A.initialize();
+      const consent = await A.requestConsentInfo().catch(() => null);
+      if (consent?.isConsentFormAvailable && consent.status === "REQUIRED") await A.showConsentForm().catch(() => {});
+    } catch { return; }
     loadInter(); loadReward();
   })();
   return {
